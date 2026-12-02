@@ -554,11 +554,27 @@ export default function App() {
     });
   }
 
-  function alternarFiltroCategoria(categoriaId) {
+  function alternarFiltroProduto(campo, valor) {
     setFiltrosProduto((atual) => ({
       ...atual,
-      categoria: atual.categoria === categoriaId ? '' : categoriaId
+      [campo]: atual[campo] === valor ? '' : valor
     }));
+  }
+
+  function alternarFiltroTipoMov(tipo) {
+    setFiltroTipoMov((atual) => (atual === tipo ? '' : tipo));
+  }
+
+  function alternarBuscaMov(termo) {
+    const normalizado = String(termo || '').trim();
+    if (!normalizado) {
+      setBuscaMov('');
+      return;
+    }
+
+    setBuscaMov((atual) =>
+      atual.trim().toLowerCase() === normalizado.toLowerCase() ? '' : normalizado
+    );
   }
 
   const movimentacoesBaseBusca = useMemo(() => {
@@ -1410,16 +1426,25 @@ export default function App() {
       <AnalyticsPanel
         aberto={painelAnaliticoAberto}
         buscaAtiva={busca}
+        buscaMovAtiva={buscaMov}
         carregando={carregando}
         categoriaSelecionada={filtrosProduto.categoria}
         categorias={categorias}
+        fornecedorSelecionado={filtrosProduto.fornecedor}
+        fornecedores={fornecedores}
         movimentacoes={movimentacoes}
-        onAlternarCategoria={alternarFiltroCategoria}
+        onAlternarCategoria={(id) => alternarFiltroProduto('categoria', id)}
+        onAlternarFornecedor={(id) => alternarFiltroProduto('fornecedor', id)}
+        onAlternarStatus={(status) => alternarFiltroProduto('status', status)}
+        onAlternarTipoMov={alternarFiltroTipoMov}
         onMudarPeriodo={setPeriodoGraficos}
         onSelecionarProduto={setBusca}
+        onSelecionarUsuarioMov={alternarBuscaMov}
         onToggle={alternarPainelAnalitico}
         periodoDias={periodoGraficos}
         produtos={produtos}
+        statusSelecionado={filtrosProduto.status}
+        tipoMovSelecionado={filtroTipoMov}
       />
 
       <section className={`work-grid ${(!admin || !painelCadastroAberto || isMobile) ? 'single-column' : 'with-aside'}`}>
@@ -1592,7 +1617,7 @@ export default function App() {
                   <th><button className="sort-button" onClick={() => alternarOrdenacao('nome')} type="button">Produto <span>{indicadorOrdenacao('nome')}</span></button></th>
                   <th><button className="sort-button" onClick={() => alternarOrdenacao('categoria')} type="button">Categoria <span>{indicadorOrdenacao('categoria')}</span></button></th>
                   <th><button className="sort-button" onClick={() => alternarOrdenacao('fornecedor')} type="button">Fornecedor <span>{indicadorOrdenacao('fornecedor')}</span></button></th>
-                  <th className="col-num"><button className="sort-button sort-button-num" onClick={() => alternarOrdenacao('quantidadeAtual')} type="button">Qtd. <span>{indicadorOrdenacao('quantidadeAtual')}</span></button></th>
+                  <th className="col-qty"><button className="sort-button" onClick={() => alternarOrdenacao('quantidadeAtual')} type="button">Qtd. <span>{indicadorOrdenacao('quantidadeAtual')}</span></button></th>
                   <th className="col-num"><button className="sort-button sort-button-num" onClick={() => alternarOrdenacao('estoqueMinimo')} type="button">Mín. <span>{indicadorOrdenacao('estoqueMinimo')}</span></button></th>
                   <th className="col-num"><button className="sort-button sort-button-num" onClick={() => alternarOrdenacao('precoUnitario')} type="button">Valor <span>{indicadorOrdenacao('precoUnitario')}</span></button></th>
                   <th><button className="sort-button" onClick={() => alternarOrdenacao('status')} type="button">Status <span>{indicadorOrdenacao('status')}</span></button></th>
@@ -1606,6 +1631,7 @@ export default function App() {
                   const ref = min > 0 ? min * 2 : Math.max(qtd, 1);
                   const nivelPercentual =
                     qtd === 0 ? 0 : Math.min(100, Math.max(8, Math.round((qtd / ref) * 100)));
+                  const percentualMinimo = min > 0 ? Math.round((qtd / min) * 100) : null;
                   const classesLinha = [
                     admin ? 'clickable-row' : '',
                     item.emAlerta ? 'row-alerta' : '',
@@ -1637,7 +1663,7 @@ export default function App() {
                             id: 'filtrar-categoria',
                             label: 'Filtrar esta categoria',
                             icon: <Filter size={15} />,
-                            onSelect: () => alternarFiltroCategoria(item.categoria._id)
+                            onSelect: () => alternarFiltroProduto('categoria', item.categoria._id)
                           }
                         ]
                       : []),
@@ -1670,9 +1696,17 @@ export default function App() {
                     </td>
                     <td className="cell-category" data-label="Categoria">{item.categoria?.nome || '-'}</td>
                     <td className="cell-supplier" data-label="Fornecedor">{item.fornecedor?.nome || '-'}</td>
-                    <td className="cell-qty col-num" data-label="Qtd.">
+                    <td className="cell-qty" data-label="Qtd.">
                       <div className="qty-cell">
-                        <strong>{numero(item.quantidadeAtual)}</strong>
+                        <div className="qty-cell-header">
+                          <span className="qty-cell-label">
+                            <strong>{numero(qtd)} {item.unidadeMedida}</strong>
+                            <small>· Mín. {numero(min)}</small>
+                          </span>
+                          <span className="qty-cell-pct">
+                            {percentualMinimo !== null ? `${numero(percentualMinimo)}%` : '--'}
+                          </span>
+                        </div>
                         <div aria-hidden="true" className="stock-meter">
                           <span
                             className={`stock-meter-fill ${item.emAlerta ? 'is-alert' : ''}`}
